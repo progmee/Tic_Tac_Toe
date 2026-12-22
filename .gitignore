@@ -11,6 +11,7 @@ ehthumbs_vista.db
 # Compilated builds
 /builds/
 /build/
+/build-windows/
 
 # Folder config file
 [Dd]esktop.ini

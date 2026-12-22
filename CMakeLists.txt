@@ -10,8 +10,15 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Put every binary in the top level of the build directory, next to the copied assets
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+# Put every binary in the top level of the build directory, next to the copied assets.
+# The $<0:> suffix keeps multi-config generators (Visual Studio) from appending
+# a per-config subdirectory, which would separate the binaries from assets/.
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/$<0:>)
+
+option(TICTACTOE_FETCH_SFML
+    "Download and build SFML from source instead of using an installed copy" OFF)
+option(TICTACTOE_WINDOWS_CONSOLE
+    "Keep a console attached to the Windows graphical build, for debugging" OFF)
 
 # --- Game logic (frontend agnostic: no SFML, no iostream) --------------------
 add_library(tictactoe-core STATIC
@@ -31,7 +38,29 @@ target_link_libraries(tic-tac-toe-console PRIVATE tictactoe-core)
 # Optional: the console frontend builds fine without SFML installed.
 # SFML 3 renamed the components (Graphics/Window/System) and exports namespaced
 # targets (SFML::Graphics), so this does NOT accept SFML 2.
-find_package(SFML 3 COMPONENTS Graphics Window System QUIET)
+if(TICTACTOE_FETCH_SFML)
+    include(FetchContent)
+
+    # Audio and network modules are unused and would drag in OpenAL/FLAC/Vorbis
+    set(SFML_BUILD_AUDIO OFF CACHE BOOL "" FORCE)
+    set(SFML_BUILD_NETWORK OFF CACHE BOOL "" FORCE)
+    # Static SFML keeps the result a single self-contained executable
+    set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+
+    FetchContent_Declare(SFML
+        GIT_REPOSITORY https://github.com/SFML/SFML.git
+        GIT_TAG 3.0.2
+        GIT_SHALLOW TRUE
+    )
+
+    message(STATUS "Fetching SFML 3.0.2 from source")
+    FetchContent_MakeAvailable(SFML)
+
+    set(SFML_FOUND TRUE)
+    set(SFML_VERSION "3.0.2 (fetched)")
+else()
+    find_package(SFML 3 COMPONENTS Graphics Window System QUIET)
+endif()
 
 if(SFML_FOUND)
     add_executable(tic-tac-toe src/app/game.cpp)
@@ -41,6 +70,24 @@ if(SFML_FOUND)
         SFML::Window
         SFML::System
     )
+
+    if(WIN32)
+        # SFML::Main maps main() onto WinMain so the game can run without a
+        # console window attached to it. Turn TICTACTOE_WINDOWS_CONSOLE on to keep
+        # the console attached, which is the only way to see stderr diagnostics.
+        target_link_libraries(tic-tac-toe PRIVATE SFML::Main)
+        if(NOT TICTACTOE_WINDOWS_CONSOLE)
+            set_target_properties(tic-tac-toe PROPERTIES WIN32_EXECUTABLE TRUE)
+        endif()
+    endif()
+
+    if(MINGW)
+        # Ship one executable instead of requiring libgcc/libstdc++ DLLs beside it
+        target_link_options(tic-tac-toe PRIVATE
+            -static -static-libgcc -static-libstdc++)
+        target_link_options(tic-tac-toe-console PRIVATE
+            -static -static-libgcc -static-libstdc++)
+    endif()
 
     # game.cpp loads the font through a path relative to the working directory,
     # so mirror assets/ next to the binary to allow running from the build dir too
