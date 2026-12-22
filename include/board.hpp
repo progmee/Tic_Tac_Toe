@@ -21,6 +21,8 @@ class Board {
                 {{PlayerType::None, PlayerType::None, PlayerType::None}},
                 {{PlayerType::None, PlayerType::None, PlayerType::None}}
             }};
+
+            turns = 0; // is_full() counts turns, so the grid alone is not enough
         };
 
         /**
