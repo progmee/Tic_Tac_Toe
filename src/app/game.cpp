@@ -1,6 +1,7 @@
 #include <iostream> // Library for input output features
 #include <array> // Library for dynamic arrays
 #include <filesystem>
+#include <optional>
 
 #include <SFML/Graphics.hpp> // SFML library
 
@@ -14,8 +15,11 @@ using namespace sf;
 class Game {
     public:
         // On game instantiation create window
-        Game() : window(sf::VideoMode(window_size.x, window_size.y), window_caption, sf::Style::Titlebar | sf::Style::Close) {
-            font.loadFromFile("assets/JosefinSans-Regular.ttf"); // Load font on init
+        Game() : window(sf::VideoMode(sf::Vector2u(window_size)), window_caption, sf::Style::Titlebar | sf::Style::Close) {
+            // Load font on init, report when the asset is missing
+            if (!font.openFromFile("assets/JosefinSans-Regular.ttf")) {
+                cerr << "Failed to load assets/JosefinSans-Regular.ttf" << endl;
+            }
         };
 
         /**
@@ -24,11 +28,9 @@ class Game {
         void run() {
             // Start game loop
             while (window.isOpen()){
-                sf::Event event; // Create empty event
-
-                // Assign empty event some event
-                while (window.pollEvent(event)) {
-                    handle_event(event); // Handle all events
+                // Poll returns an empty optional once the queue is drained
+                while (const optional event = window.pollEvent()) {
+                    handle_event(*event); // Handle all events
                 }
 
                 display(); // Display on screen
@@ -36,11 +38,15 @@ class Game {
         }
 
         void draw_rect(int position, int thickness, bool is_horizontal, sf::Color color) {
-            sf::Vector2f line_vector = is_horizontal ? sf::Vector2f(window_size.x, thickness) : sf::Vector2f(thickness, window_size.y);
+            sf::Vector2f line_vector = is_horizontal
+                ? sf::Vector2f(window_size.x, thickness)
+                : sf::Vector2f(thickness, window_size.y);
             sf::RectangleShape rect(line_vector);
 
             // Set line position depends if it horizontal or not
-            is_horizontal ? rect.setPosition(0, position) : rect.setPosition(position, 0);
+            is_horizontal
+                ? rect.setPosition({0.f, (float) position})
+                : rect.setPosition({(float) position, 0.f});
             rect.setFillColor(color);
 
             window.draw(rect);
@@ -54,8 +60,11 @@ class Game {
 
             // Set params for rectangle
             rect.setFillColor(outline_color);
-            rect.setPosition(cell_size * virtual_pos.x + virtual_pos.x * grid_thickness, cell_size * virtual_pos.y + virtual_pos.y * grid_thickness);
-            
+            rect.setPosition({
+                cell_size * virtual_pos.x + virtual_pos.x * grid_thickness,
+                cell_size * virtual_pos.y + virtual_pos.y * grid_thickness
+            });
+
             window.draw(rect);
         }
 
@@ -71,9 +80,9 @@ class Game {
                 sf::RectangleShape line(sf::Vector2f(length, thickness));
 
                 line.setFillColor(color);
-                line.setOrigin(length / 2, thickness / 2);
+                line.setOrigin({length / 2.f, thickness / 2.f});
                 line.setPosition(position);
-                line.setRotation(i == 0 ? -45 : 45);
+                line.setRotation(i == 0 ? sf::degrees(-45) : sf::degrees(45));
 
                 window.draw(line);
             }
@@ -81,25 +90,20 @@ class Game {
 
         void draw_circle(sf::Vector2f position, size_t radius, size_t thickness, sf::Color color) {
             radius -= thickness; // Reduce radius by thickness
-            
+
             sf::CircleShape circle(radius, 60);
 
             circle.setFillColor(sf::Color::Transparent);
             circle.setOutlineColor(color);
             circle.setOutlineThickness(thickness);
 
-            circle.setOrigin(radius, radius);
+            circle.setOrigin({(float) radius, (float) radius});
             circle.setPosition(position);
-            
+
             window.draw(circle);
         }
 
         void draw_game_over() {
-            sf::Text text;
-
-            text.setFont(font);
-            text.setCharacterSize(60);
-
             string game_over;
 
             if (board.get_winner() == player_type) {
@@ -112,25 +116,26 @@ class Game {
                 game_over = "It is a tie";
             }
 
-            text.setString(game_over);
+            // Font is mandatory at construction time
+            sf::Text text(font, game_over, 60);
 
             // Get bounds of text box
             sf::FloatRect bounds = text.getLocalBounds();
 
-            Vector2f panel_size = sf::Vector2f(bounds.width * 1.2, bounds.height * 1.6);
+            Vector2f panel_size = sf::Vector2f(bounds.size.x * 1.2f, bounds.size.y * 1.6f);
 
             sf::RectangleShape panel(panel_size);
 
             // Set origin at center
-            panel.setOrigin(bounds.width * 0.6, bounds.height * 0.8);
+            panel.setOrigin({bounds.size.x * 0.6f, bounds.size.y * 0.8f});
             panel.setFillColor(sf::Color(0, 0, 0, 122));
 
-            panel.setPosition((window_size.x / 2), window_size.y / 2);
+            panel.setPosition({window_size.x / 2.f, window_size.y / 2.f});
 
-            // Define center of text box
-            text.setOrigin(bounds.width / 2, bounds.height / 2);
+            // Local bounds carry their own offset, include it to center properly
+            text.setOrigin(bounds.position + bounds.size / 2.f);
             // Set by origin point
-            text.setPosition(window_size.x / 2, window_size.y / 2 - 10);
+            text.setPosition({window_size.x / 2.f, window_size.y / 2.f - 10.f});
 
             window.draw(panel); // Show panel on window
             window.draw(text);
@@ -138,11 +143,11 @@ class Game {
 
         sf::Vector2i get_virtual_position(sf::Vector2i mouse_position) {
             // Mouse position outside of window return (-1, -1)
-            if (mouse_position.x < 0 || mouse_position.x > window_size.x 
+            if (mouse_position.x < 0 || mouse_position.x > window_size.x
                 || mouse_position.y < 0 || mouse_position.y > window_size.y) {
                     return sf::Vector2i(-1, -1);
                 }
-            
+
             return sf::Vector2i(
                 (int) (mouse_position.x / (cell_size + grid_thickness)),
                 (int) (mouse_position.y / (cell_size + grid_thickness))
@@ -164,10 +169,10 @@ class Game {
             draw_grid(grid_thickness, cell_size, grid_color);
             auto grid = board.get_grid();
 
-            for (size_t column = 0; column <= grid.size(); column++) {
-                for (size_t row = 0; row <= grid[0].size(); row++) {
+            for (size_t column = 0; column < grid.size(); column++) {
+                for (size_t row = 0; row < grid[0].size(); row++) {
                     sf::Vector2f position = sf::Vector2f(cell_size / 2 + cell_size * row + row * grid_thickness, cell_size / 2 + cell_size * column + column * grid_thickness);
-                    
+
                     // Draw cross and circles
                     if (grid[column][row] == Board::PlayerType::X) {
                         draw_cross(position, 280, grid_thickness - 10, cross_color);
@@ -180,12 +185,12 @@ class Game {
 
             // When is game over, display game over sign
             if (is_game_over) draw_game_over();
-            
+
             if (virtual_position.x != -1) last_virtual_position = virtual_position;
             window.display(); // Update frame
         }
 
-        void handle_event(sf::Event& event) {
+        void handle_event(const sf::Event& event) {
             // While game not over
             if (!is_game_over) {
                 sf::Vector2i mouse_position = sf::Mouse::getPosition(window);
@@ -193,12 +198,12 @@ class Game {
                 virtual_position = get_virtual_position(mouse_position);
             }
 
-            if (event.type == sf::Event::Closed)
+            if (event.is<sf::Event::Closed>())
                 window.close();
-            // Check that virtual position valide, while mouse pressed and game 
-            else if (event.type == sf::Event::MouseButtonPressed && virtual_position.x != -1 && virtual_position.y != -1 && !is_game_over && board.is_free_coordinates(virtual_position.x, virtual_position.y)) {
+            // Check that virtual position valide, while mouse pressed and game
+            else if (event.is<sf::Event::MouseButtonPressed>() && virtual_position.x != -1 && virtual_position.y != -1 && !is_game_over && board.is_free_coordinates(virtual_position.x, virtual_position.y)) {
                 board.do_turn(virtual_position.x, virtual_position.y, Board::PlayerType::X); // Player do turn
-                
+
                 // Is was found a winner
                 if (board.get_winner() != Board::PlayerType::None || board.is_full()) {
                     is_game_over = true;

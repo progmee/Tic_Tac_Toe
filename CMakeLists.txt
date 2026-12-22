@@ -29,15 +29,17 @@ target_link_libraries(tic-tac-toe-console PRIVATE tictactoe-core)
 
 # --- SFML frontend -----------------------------------------------------------
 # Optional: the console frontend builds fine without SFML installed.
-find_package(SFML 2.5 COMPONENTS graphics window system QUIET)
+# SFML 3 renamed the components (Graphics/Window/System) and exports namespaced
+# targets (SFML::Graphics), so this does NOT accept SFML 2.
+find_package(SFML 3 COMPONENTS Graphics Window System QUIET)
 
 if(SFML_FOUND)
     add_executable(tic-tac-toe src/app/game.cpp)
     target_link_libraries(tic-tac-toe PRIVATE
         tictactoe-core
-        sfml-graphics
-        sfml-window
-        sfml-system
+        SFML::Graphics
+        SFML::Window
+        SFML::System
     )
 
     # game.cpp loads the font through a path relative to the working directory,
@@ -49,11 +51,12 @@ if(SFML_FOUND)
         COMMENT "Copying assets next to the tic-tac-toe binary"
     )
 
-    message(STATUS "SFML found - building graphical target 'tic-tac-toe'")
+    message(STATUS "SFML ${SFML_VERSION} found - building graphical target 'tic-tac-toe'")
 else()
     message(WARNING
-        "SFML 2.5+ not found - skipping graphical target 'tic-tac-toe'. "
-        "Install it (e.g. 'sudo apt install libsfml-dev') and re-run CMake. "
+        "SFML 3 not found - skipping graphical target 'tic-tac-toe'. "
+        "Install it and re-run CMake, pointing CMake at it if needed: "
+        "cmake -B build -DCMAKE_PREFIX_PATH=<sfml-prefix>. "
         "The console target 'tic-tac-toe-console' is unaffected."
     )
 endif()
