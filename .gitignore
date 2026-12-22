@@ -8,10 +8,8 @@ ehthumbs_vista.db
 # Dump file
 *.stackdump
 
-# Compilated builds
+# Compilated builds: binaries land in builds/, CMake trees in builds/linux and builds/windows
 /builds/
-/build/
-/build-windows/
 
 # Folder config file
 [Dd]esktop.ini

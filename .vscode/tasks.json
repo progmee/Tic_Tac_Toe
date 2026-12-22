@@ -7,7 +7,7 @@
             "command": "cmake",
             "args": [
                 "-B",
-                "build",
+                "builds/linux",
                 "-G",
                 "Ninja"
             ],
@@ -19,7 +19,7 @@
             "command": "cmake",
             "args": [
                 "--build",
-                "build"
+                "builds/linux"
             ],
             "dependsOn": "CMake Configure",
             "group": {
@@ -34,7 +34,7 @@
             "command": "cmake",
             "args": [
                 "--build",
-                "build",
+                "builds/linux",
                 "--target",
                 "tic-tac-toe"
             ],
@@ -48,7 +48,7 @@
             "command": "cmake",
             "args": [
                 "--build",
-                "build",
+                "builds/linux",
                 "--target",
                 "tic-tac-toe-console"
             ],

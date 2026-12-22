@@ -10,10 +10,11 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Put every binary in the top level of the build directory.
-# The $<0:> suffix keeps multi-config generators (Visual Studio) from appending
-# a per-config subdirectory.
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/$<0:>)
+# Every executable from every configuration lands in one builds/ directory. Linux and
+# Windows binaries differ by the .exe suffix, so several targets can coexist there.
+# The $<0:> suffix keeps multi-config generators (Visual Studio) from appending a
+# per-config subdirectory.
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/builds/$<0:>)
 
 option(TICTACTOE_FETCH_SFML
     "Download and build SFML from source instead of using an installed copy" OFF)
