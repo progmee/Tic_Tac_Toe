@@ -51,7 +51,7 @@ Tic_Tac_Toe/
 - **`src/core/`**: Implementation of that logic. `ai.cpp` holds the whole opponent: it takes a winning move when one exists, blocks yours when it does not, and otherwise plays a random free cell — each candidate probed by temporarily marking the cell and asking the board who won.
 - **`src/app/`**: Entry points, one per interface. Each is a self-contained `Game` class with its own `main()`; they are never linked together, which is why both declare a class of that name.
   - **`console.cpp`**: Terminal frontend. Lets you pick X or O and parses `LETTER` + `DIGIT` coordinates.
-  - **`game.cpp`**: SFML frontend. Everything is drawn from primitives — there are no sprites — and mouse pixels are mapped to cells by `get_virtual_position`.
+  - **`game.cpp`**: SFML frontend. The marks are pixel art: `cross_sprite` and `circle_sprite` describe them as rows of `#` and `.`, and `draw_sprite` paints one square per `#`. Mouse pixels are mapped to cells by `get_virtual_position`.
 - **`tests/`**: Unit tests for `tictactoe-core`, written with doctest and registered with CTest. `support.hpp` holds the helpers that build a board from three rows of `X`, `O` and `.` characters, so a test case reads like the position it describes.
 - **`cmake/`**: Build tooling. `toolchain-mingw-w64.cmake` targets `x86_64-w64-mingw32` for Windows cross-builds, and `embed_asset.cmake` turns a binary file into a C++ translation unit.
 - **`assets/`**: Static resources — the font that gets compiled into the binary, and README previews under `preview/`.

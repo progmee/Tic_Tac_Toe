@@ -1,6 +1,8 @@
 #include <iostream> // Library for input output features
 #include <array> // Library for dynamic arrays
+#include <cmath>
 #include <optional>
+#include <string>
 
 #include <SFML/Graphics.hpp> // SFML library
 
@@ -13,6 +15,38 @@
 
 using namespace std;
 using namespace sf;
+
+namespace {
+
+// Marks are pixel art rather than geometric shapes: every '#' is one square of
+// sprite_unit pixels, which keeps the chunky edges of the reference artwork.
+constexpr size_t sprite_size = 9;
+
+const array<string, sprite_size> cross_sprite = {{
+    "##.....##",
+    "###...###",
+    ".###.###.",
+    "..#####..",
+    "...###...",
+    "..#####..",
+    ".###.###.",
+    "###...###",
+    "##.....##"
+}};
+
+const array<string, sprite_size> circle_sprite = {{
+    "..#####..",
+    ".#######.",
+    "###...###",
+    "##.....##",
+    "##.....##",
+    "##.....##",
+    "###...###",
+    ".#######.",
+    "..#####.."
+}};
+
+} // namespace
 
 class Game {
     public:
@@ -40,70 +74,71 @@ class Game {
             }
         }
 
-        void draw_rect(int position, int thickness, bool is_horizontal, sf::Color color) {
-            sf::Vector2f line_vector = is_horizontal
-                ? sf::Vector2f(window_size.x, thickness)
-                : sf::Vector2f(thickness, window_size.y);
-            sf::RectangleShape rect(line_vector);
-
-            // Set line position depends if it horizontal or not
-            is_horizontal
-                ? rect.setPosition({0.f, (float) position})
-                : rect.setPosition({(float) position, 0.f});
-            rect.setFillColor(color);
-
-            window.draw(rect);
+        /**
+         * @brief Top-left corner of a cell, in window pixels.
+         */
+        sf::Vector2f cell_origin(size_t x, size_t y) {
+            return sf::Vector2f(
+                board_border + x * (cell_size + grid_thickness),
+                board_border + y * (cell_size + grid_thickness)
+            );
         }
 
-        void draw_outline(Vector2i virtual_pos, sf::Color color) {
-            // Ignore not valide virtual position
-            if (virtual_pos.x == -1) return;
-
-            RectangleShape rect(Vector2f(cell_size, cell_size));
-
-            // Set params for rectangle
-            rect.setFillColor(outline_color);
-            rect.setPosition({
-                cell_size * virtual_pos.x + virtual_pos.x * grid_thickness,
-                cell_size * virtual_pos.y + virtual_pos.y * grid_thickness
-            });
-
-            window.draw(rect);
+        /**
+         * @brief Middle of a cell, where its mark is centred.
+         */
+        sf::Vector2f cell_center(size_t x, size_t y) {
+            sf::Vector2f origin = cell_origin(x, y);
+            return sf::Vector2f(origin.x + cell_size / 2.f, origin.y + cell_size / 2.f);
         }
 
-        void draw_grid(size_t thickness, float cell_size, sf::Color color) {
-            for (float position = cell_size; position <= window_size.x; position += cell_size + thickness) {
-                draw_rect(position, thickness, true, color); // Horizontal
-                draw_rect(position, thickness, false, color); // Vertical
+        /**
+         * @brief Draw the nine cells over the grid colour.
+         *
+         * The window is cleared to the grid colour beforehand, so the gaps left
+         * between the cells form the separators and the outer frame at once.
+         */
+        void draw_cells(sf::Vector2i highlighted) {
+            sf::RectangleShape cell(sf::Vector2f(cell_size, cell_size));
+
+            for (size_t y = 0; y < 3; y++) {
+                for (size_t x = 0; x < 3; x++) {
+                    bool is_highlighted = (highlighted.x == (int) x && highlighted.y == (int) y);
+
+                    cell.setFillColor(is_highlighted ? highlight_color : cell_color);
+                    cell.setPosition(cell_origin(x, y));
+
+                    window.draw(cell);
+                }
             }
         }
 
-        void draw_cross(sf::Vector2f position, size_t length, size_t thickness, sf::Color color) {
-            for (size_t i = 0; i <= 1; i++) {
-                sf::RectangleShape line(sf::Vector2f(length, thickness));
+        /**
+         * @brief Draw a pixel-art sprite centred on a point.
+         * @param center Where the middle of the sprite lands.
+         * @param sprite Rows of '#' and '.' describing the filled squares.
+         * @param color Fill colour of every square.
+         */
+        void draw_sprite(sf::Vector2f center, const array<string, sprite_size>& sprite, sf::Color color) {
+            float span = sprite_size * sprite_unit;
+            float origin_x = std::round(center.x - span / 2.f);
+            float origin_y = std::round(center.y - span / 2.f);
 
-                line.setFillColor(color);
-                line.setOrigin({length / 2.f, thickness / 2.f});
-                line.setPosition(position);
-                line.setRotation(i == 0 ? sf::degrees(-45) : sf::degrees(45));
+            sf::RectangleShape pixel(sf::Vector2f(sprite_unit, sprite_unit));
+            pixel.setFillColor(color);
 
-                window.draw(line);
+            for (size_t row = 0; row < sprite_size; row++) {
+                for (size_t column = 0; column < sprite[row].size(); column++) {
+                    if (sprite[row][column] != '#') continue;
+
+                    pixel.setPosition({
+                        origin_x + column * sprite_unit,
+                        origin_y + row * sprite_unit
+                    });
+
+                    window.draw(pixel);
+                }
             }
-        }
-
-        void draw_circle(sf::Vector2f position, size_t radius, size_t thickness, sf::Color color) {
-            radius -= thickness; // Reduce radius by thickness
-
-            sf::CircleShape circle(radius, 60);
-
-            circle.setFillColor(sf::Color::Transparent);
-            circle.setOutlineColor(color);
-            circle.setOutlineThickness(thickness);
-
-            circle.setOrigin({(float) radius, (float) radius});
-            circle.setPosition(position);
-
-            window.draw(circle);
         }
 
         void draw_game_over() {
@@ -121,24 +156,28 @@ class Game {
 
             // Font is mandatory at construction time
             sf::Text text(font, game_over, 60);
+            text.setFillColor(text_color);
 
             // Get bounds of text box
             sf::FloatRect bounds = text.getLocalBounds();
 
-            Vector2f panel_size = sf::Vector2f(bounds.size.x * 1.2f, bounds.size.y * 1.6f);
+            // Absolute padding, so a short message gets as much air as a long one
+            Vector2f panel_size = sf::Vector2f(bounds.size.x + 90.f, bounds.size.y + 70.f);
 
             sf::RectangleShape panel(panel_size);
 
             // Set origin at center
-            panel.setOrigin({bounds.size.x * 0.6f, bounds.size.y * 0.8f});
-            panel.setFillColor(sf::Color(0, 0, 0, 122));
+            panel.setOrigin({panel_size.x / 2.f, panel_size.y / 2.f});
+            panel.setFillColor(panel_color);
+            panel.setOutlineColor(grid_color);
+            panel.setOutlineThickness(4.f);
 
             panel.setPosition({window_size.x / 2.f, window_size.y / 2.f});
 
             // Local bounds carry their own offset, include it to center properly
             text.setOrigin(bounds.position + bounds.size / 2.f);
             // Set by origin point
-            text.setPosition({window_size.x / 2.f, window_size.y / 2.f - 10.f});
+            text.setPosition({window_size.x / 2.f, window_size.y / 2.f});
 
             window.draw(panel); // Show panel on window
             window.draw(text);
@@ -146,42 +185,46 @@ class Game {
 
         sf::Vector2i get_virtual_position(sf::Vector2i mouse_position) {
             // Mouse position outside of window return (-1, -1)
-            if (mouse_position.x < 0 || mouse_position.x > window_size.x
-                || mouse_position.y < 0 || mouse_position.y > window_size.y) {
+            if (mouse_position.x < 0 || mouse_position.x >= window_size.x
+                || mouse_position.y < 0 || mouse_position.y >= window_size.y) {
                     return sf::Vector2i(-1, -1);
                 }
 
-            return sf::Vector2i(
-                (int) (mouse_position.x / (cell_size + grid_thickness)),
-                (int) (mouse_position.y / (cell_size + grid_thickness))
-            );
+            // The frame and the separators belong to the cell they follow, so
+            // the board has no dead zones between cells
+            auto to_index = [this](int pixel) {
+                int index = (int) ((pixel - board_border) / (cell_size + grid_thickness));
+
+                if (index < 0) return 0;
+                if (index > 2) return 2;
+                return index;
+            };
+
+            return sf::Vector2i(to_index(mouse_position.x), to_index(mouse_position.y));
         }
 
         void display() {
-            window.clear(background_color);  // Set background color
+            window.clear(grid_color); // Gaps between cells become the grid
 
             // Not valide pos, use last virtual position
-            if (virtual_position.x == -1 and virtual_position.y == -1) {
-                draw_outline(last_virtual_position, outline_color);
+            sf::Vector2i highlighted = virtual_position;
+            if (highlighted.x == -1 and highlighted.y == -1) {
+                highlighted = last_virtual_position;
             }
-            else {
-                draw_outline(virtual_position, outline_color);
-            }
+            if (is_game_over) highlighted = sf::Vector2i(-1, -1);
 
-            // Draw grid
-            draw_grid(grid_thickness, cell_size, grid_color);
+            draw_cells(highlighted);
+
             auto grid = board.get_grid();
 
-            for (size_t column = 0; column < grid.size(); column++) {
-                for (size_t row = 0; row < grid[0].size(); row++) {
-                    sf::Vector2f position = sf::Vector2f(cell_size / 2 + cell_size * row + row * grid_thickness, cell_size / 2 + cell_size * column + column * grid_thickness);
-
-                    // Draw cross and circles
-                    if (grid[column][row] == Board::PlayerType::X) {
-                        draw_cross(position, 280, grid_thickness - 10, cross_color);
+            for (size_t y = 0; y < grid.size(); y++) {
+                for (size_t x = 0; x < grid[0].size(); x++) {
+                    // Draw crosses and circles
+                    if (grid[y][x] == Board::PlayerType::X) {
+                        draw_sprite(cell_center(x, y), cross_sprite, cross_color);
                     }
-                    else if (grid[column][row] == Board::PlayerType::O) {
-                        draw_circle(position, 120, grid_thickness - 10, circle_color);
+                    else if (grid[y][x] == Board::PlayerType::O) {
+                        draw_sprite(cell_center(x, y), circle_sprite, circle_color);
                     }
                 }
             }
@@ -227,20 +270,25 @@ class Game {
         sf::Vector2i window_size = {900, 900};
         string window_caption = "Tic-Tac-Toe";
 
-        // Ingame colors
-        Color background_color {75, 186, 172, 255};
-        Color grid_color {62, 158, 146, 255};
-        Color cross_color {84, 84, 84, 255};
-        Color circle_color {215, 213, 201, 255};
-        Color outline_color {47, 172, 156, 255};
+        // Palette sampled from assets/preview/banner.png
+        Color grid_color {78, 91, 159, 255};      // separators and outer frame
+        Color cell_color {16, 23, 56, 255};       // cell interior
+        Color highlight_color {27, 37, 86, 255};  // cell under the cursor
+        Color cross_color {231, 230, 232, 255};
+        Color circle_color {86, 175, 250, 255};
+        Color panel_color {16, 23, 56, 235};
+        Color text_color {231, 230, 232, 255};
 
         Vector2i last_virtual_position {-1, -1}; // Store last cursor position
         Vector2i virtual_position {-1, -1}; // Current cursor position
 
         bool is_game_over = false;
 
-        size_t grid_thickness = 30;
-        float cell_size = (window_size.x - 2 * grid_thickness) / 3;
+        float board_border = 24;   // frame around the whole board
+        float grid_thickness = 24; // separator between two cells
+        float cell_size = (window_size.x - 2 * board_border - 2 * grid_thickness) / 3.f;
+        // Whole pixels keep the sprite edges crisp
+        float sprite_unit = std::floor(cell_size * 0.62f / sprite_size);
 
         Font font;
 
