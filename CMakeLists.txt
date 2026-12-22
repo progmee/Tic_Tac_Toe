@@ -21,6 +21,17 @@ option(TICTACTOE_FETCH_SFML
 option(TICTACTOE_WINDOWS_CONSOLE
     "Keep a console attached to the Windows graphical build, for debugging" OFF)
 
+# Tests are on by default for a top-level build, but never when cross-compiling:
+# the binaries would not run on the build machine anyway.
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR AND NOT CMAKE_CROSSCOMPILING)
+    set(TICTACTOE_TESTS_DEFAULT ON)
+else()
+    set(TICTACTOE_TESTS_DEFAULT OFF)
+endif()
+
+option(TICTACTOE_BUILD_TESTS
+    "Build the unit tests for the game logic" ${TICTACTOE_TESTS_DEFAULT})
+
 # --- Game logic (frontend agnostic: no SFML, no iostream) --------------------
 add_library(tictactoe-core STATIC
     src/core/board.cpp
@@ -115,4 +126,11 @@ else()
         "cmake -B build -DCMAKE_PREFIX_PATH=<sfml-prefix>. "
         "The console target 'tic-tac-toe-console' is unaffected."
     )
+endif()
+
+# --- Tests -------------------------------------------------------------------
+# Cover tictactoe-core only: the frontends are thin and need a window or a tty.
+if(TICTACTOE_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
 endif()

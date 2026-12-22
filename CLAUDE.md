@@ -38,7 +38,26 @@ Build one target with `cmake --build build --target <name>`. `.vscode/tasks.json
 these as Build All / Build Game / Build Console; `.vscode/launch.json` has gdb configs
 for both binaries.
 
-There are no tests and no linter configured.
+No linter is configured.
+
+### Tests
+
+```bash
+ctest --test-dir builds/linux --output-on-failure
+./builds/linux/tests/tictactoe-tests --test-case="*blocks*"   # doctest flags
+```
+
+doctest is fetched at configure time and the suite covers `tictactoe-core` only.
+`TICTACTOE_BUILD_TESTS` defaults to ON for a top-level build and OFF when
+`CMAKE_CROSSCOMPILING` is set, so the Windows build neither downloads doctest nor
+produces unrunnable test binaries. The test executable deliberately stays in the build
+tree rather than `builds/`, which holds shippable artifacts.
+
+`tests/support.hpp` builds a board from three rows of `X`, `O` and `.` characters —
+prefer it over a sequence of `do_turn` calls so a case reads like the position it
+describes. The AI's generator cannot be seeded from outside, so its tests assert
+properties (the played cell wins, or blocks) over `REPEATS` runs instead of naming one
+exact cell; keep that shape when adding AI cases.
 
 ### Windows cross-build
 
@@ -72,6 +91,7 @@ refuses UNC working directories) and launch them through `/mnt/c/Windows/System3
 include/             Public headers (board.hpp, ai.hpp, embedded_assets.hpp)
 src/core/            Game logic implementation — no SFML, no iostream
 src/app/             Entry points: console.cpp, game.cpp
+tests/               doctest suite for the core, plus support.hpp helpers
 cmake/               MinGW toolchain file, embed_asset.cmake
 assets/              Font sources, compiled into the binary at build time
 builds/              All executables + per-platform CMake trees (gitignored)
@@ -99,7 +119,7 @@ pair in `CMakeLists.txt`.
 
 - **Coordinate order is `(x, y)` in the API but `grid[y][x]` in storage.** `Board::do_turn(x, y, type)`, `is_free_coordinates(x, y)`, and `is_win_coordinate(x, y, type)` all take column-then-row; internally they index `grid[y][x]`. The `get_winner()` win patterns in `board.cpp` are written as `{x, y}` pairs and dereferenced as `grid[pattern[i][1]][pattern[i][0]]` for that reason. Getting this backwards transposes the board silently.
 - In the console frontend the **letter is the row (y)** and the **digit is the column (x)** — `parse_coordinates()` returns `{x, y}` from input in the opposite textual order.
-- `Board::is_full()` relies on the internal `turns` counter, not a grid scan, so the grid must only ever be mutated through `do_turn()`.
+- `Board::is_full()` relies on the internal `turns` counter, not a grid scan, so the grid must only ever be mutated through `do_turn()` — and anything that clears the grid must clear `turns` too, which is what `reset()` does.
 - `get_grid()` returns a **copy**; frontends cannot mutate the board through it.
 - The font is **compiled into the executable**, not read from disk. `cmake/embed_asset.cmake` turns `assets/JosefinSans-Regular.ttf` into a generated `.cpp` defining `assets::josefin_sans_regular_ttf[]`, declared in `include/embedded_assets.hpp`, and `game.cpp` calls `font.openFromMemory(...)`. Adding another asset means another `add_custom_command` invoking that script plus a declaration in the header — do not reintroduce runtime file loading, it would break the single-file guarantee.
 - This targets **SFML 3** (`sf::VideoMode(sf::Vector2u)`, `font.openFromFile`, `pollEvent()` returning `std::optional<sf::Event>`, `event.is<sf::Event::Closed>()`, `setPosition({x, y})`, `sf::degrees(...)`, `bounds.position`/`bounds.size`). It will **not** compile against SFML 2 — do not "restore" the 2.x spellings. `find_package(SFML 3 COMPONENTS Graphics Window System)` matches only 3.x, since SFML 2 used lowercase components and `sfml-graphics` targets.

@@ -37,6 +37,11 @@ Tic_Tac_Toe/
 │   └── core
 │       ├── ai.cpp
 │       └── board.cpp
+├── tests
+│   ├── ai_test.cpp
+│   ├── board_test.cpp
+│   ├── main.cpp
+│   └── support.hpp
 └── CMakeLists.txt
 ```
 
@@ -47,6 +52,7 @@ Tic_Tac_Toe/
 - **`src/app/`**: Entry points, one per interface. Each is a self-contained `Game` class with its own `main()`; they are never linked together, which is why both declare a class of that name.
   - **`console.cpp`**: Terminal frontend. Lets you pick X or O and parses `LETTER` + `DIGIT` coordinates.
   - **`game.cpp`**: SFML frontend. Everything is drawn from primitives — there are no sprites — and mouse pixels are mapped to cells by `get_virtual_position`.
+- **`tests/`**: Unit tests for `tictactoe-core`, written with doctest and registered with CTest. `support.hpp` holds the helpers that build a board from three rows of `X`, `O` and `.` characters, so a test case reads like the position it describes.
 - **`cmake/`**: Build tooling. `toolchain-mingw-w64.cmake` targets `x86_64-w64-mingw32` for Windows cross-builds, and `embed_asset.cmake` turns a binary file into a C++ translation unit.
 - **`assets/`**: Static resources — the font that gets compiled into the binary, and README previews under `preview/`.
 - **`builds/`**: Every executable, plus the per-platform CMake trees in `builds/linux` and `builds/windows`. Entirely gitignored.
@@ -89,6 +95,23 @@ cmake -B builds/linux -DCMAKE_PREFIX_PATH=<sfml-prefix>
 
 When SFML is not found CMake prints a warning, skips the graphical target, and still builds the console one — a configure warning about SFML is not a failure.
 
+### Tests
+
+The game logic is covered by [doctest](https://github.com/doctest/doctest), fetched automatically at configure time. The frontends are not tested — they are thin and need a window or a tty.
+
+```bash
+# The suite is built by default; run it through CTest
+ctest --test-dir builds/linux --output-on-failure
+
+# Or run the binary directly, which takes doctest's own flags
+./builds/linux/tests/tictactoe-tests
+./builds/linux/tests/tictactoe-tests --test-case="*blocks*"
+```
+
+Tests are enabled by default for a top-level build and disabled when cross-compiling, since those binaries cannot run on the build machine. `-DTICTACTOE_BUILD_TESTS=OFF` skips them — and the doctest download with them.
+
+Expectations about the AI are checked over repeated runs: it picks at random among equally good cells and its generator cannot be seeded from outside, so the tests assert properties — that the chosen cell wins, or blocks — rather than one exact cell.
+
 ### Cross-compiling for Windows
 
 ```bash
@@ -111,6 +134,7 @@ The resulting `builds/tic-tac-toe.exe` imports only Windows system DLLs: SFML an
 - **A frontend**: a new `main()` under `src/app/` written against `Board` and `AI` only, plus an `add_executable` and a `target_link_libraries(... tictactoe-core)` pair in `CMakeLists.txt`.
 - **An asset**: a file under `assets/`, an `add_custom_command` invoking `cmake/embed_asset.cmake` for it, and an `extern` declaration in `include/embedded_assets.hpp`.
 - **Game rules**: in `src/core/` only. Mutate the grid exclusively through `do_turn` — `is_full` counts turns rather than scanning the board, and `get_grid` hands out a copy.
+- **A test**: a `TEST_CASE` in `tests/board_test.cpp` or `tests/ai_test.cpp`; both files are already compiled into the suite, and CTest picks up new cases on the next configure.
 
 ## Prerequisites
 
