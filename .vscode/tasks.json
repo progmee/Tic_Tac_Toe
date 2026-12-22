@@ -1,25 +1,60 @@
 {
     "version": "2.0.0",
-    "tasks" : [
+    "tasks": [
         {
-            "label": "Build C++",
+            "label": "CMake Configure",
             "type": "shell",
-            "command": "g++",
+            "command": "cmake",
             "args": [
-                "./game.cpp",
-                "./libs/board/board.cpp",
-                "./libs/ai/ai.cpp",
-                "-o",
-                "./builds/game/tic-tac-toe", // Store compilation file inside of tmp folder
-                "-lsfml-graphics",
-                "-lsfml-window",
-                "-lsfml-system"
+                "-B",
+                "build",
+                "-G",
+                "Ninja"
             ],
+            "problemMatcher": []
+        },
+        {
+            "label": "Build All",
+            "type": "shell",
+            "command": "cmake",
+            "args": [
+                "--build",
+                "build"
+            ],
+            "dependsOn": "CMake Configure",
             "group": {
                 "kind": "build",
                 "isDefault": true
-            }
-            
+            },
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Build Game",
+            "type": "shell",
+            "command": "cmake",
+            "args": [
+                "--build",
+                "build",
+                "--target",
+                "tic-tac-toe"
+            ],
+            "dependsOn": "CMake Configure",
+            "group": "build",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Build Console",
+            "type": "shell",
+            "command": "cmake",
+            "args": [
+                "--build",
+                "build",
+                "--target",
+                "tic-tac-toe-console"
+            ],
+            "dependsOn": "CMake Configure",
+            "group": "build",
+            "problemMatcher": "$gcc"
         }
     ]
 }

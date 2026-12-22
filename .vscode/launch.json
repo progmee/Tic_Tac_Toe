@@ -5,13 +5,13 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "(gdb) Launch",
+            "name": "(gdb) Launch Game",
             "type": "cppdbg",
             "request": "launch",
-            "program": "${workspaceFolder}/builds/game/tic-tac-toe",
+            "program": "${workspaceFolder}/build/tic-tac-toe",
             "args": [],
             "stopAtEntry": false,
-            "cwd": "${fileDirname}",
+            "cwd": "${workspaceFolder}",
             "environment": [],
             "externalConsole": false,
             "MIMode": "gdb",
@@ -27,7 +27,27 @@
                     "ignoreFailures": true
                 }
             ],
-            "preLaunchTask": "Build C++"
+            "preLaunchTask": "Build Game"
+        },
+        {
+            "name": "(gdb) Launch Console",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/tic-tac-toe-console",
+            "args": [],
+            "stopAtEntry": false,
+            "cwd": "${workspaceFolder}",
+            "environment": [],
+            "externalConsole": true,
+            "MIMode": "gdb",
+            "setupCommands": [
+                {
+                    "description": "Enable pretty-printing for gdb",
+                    "text": "-enable-pretty-printing",
+                    "ignoreFailures": true
+                }
+            ],
+            "preLaunchTask": "Build Console"
         }
     ]
 }
