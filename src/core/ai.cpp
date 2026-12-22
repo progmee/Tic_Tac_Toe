@@ -1,4 +1,5 @@
-#include "ai.h"
+#include <ai.hpp>
+
 #include <random>
 
 std::vector<std::array<size_t, 2>> AI::find_win_coordinates(Board::PlayerType player_type) {

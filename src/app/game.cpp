@@ -4,9 +4,9 @@
 
 #include <SFML/Graphics.hpp> // SFML library
 
-// Libraries 
-#include "libs/board/board.h"
-#include "libs/ai/ai.h"
+// Game logic
+#include <board.hpp>
+#include <ai.hpp>
 
 using namespace std;
 using namespace sf;

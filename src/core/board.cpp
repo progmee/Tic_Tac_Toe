@@ -1,4 +1,4 @@
-#include "board.h"
+#include <board.hpp>
 
 bool Board::is_valid_coordinates(size_t x, size_t y){
     return (x < grid[0].size() and y < grid.size()) ? true : false;

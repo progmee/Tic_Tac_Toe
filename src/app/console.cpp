@@ -1,8 +1,8 @@
 #include <iostream> // Library for input output features
 #include <array> // Library for dynamic arrays
 
-#include "libs/board/board.h"
-#include "libs/ai/ai.h"
+#include <board.hpp>
+#include <ai.hpp>
 
 using namespace std;
 

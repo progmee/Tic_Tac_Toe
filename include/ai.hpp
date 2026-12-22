@@ -2,7 +2,7 @@
 
 #include <array>
 #include <vector>
-#include "../board/board.h"
+#include <board.hpp>
 
 class AI {
     public:
