@@ -1,36 +1,123 @@
-# Tic-Tac-Toe (C++ / SFML)
+# Tic-Tac-Toe
 
-A clean implementation of the classic Tic-Tac-Toe game built in C++. The core design principle of this project is a strict separation between **game logic** and **user interface**, allowing the game to run seamlessly in either a traditional console mode or a graphical SFML mode.
+![Tic-Tac-Toe banner with a pixel-art board of X and O marks](assets/preview/banner.png)
 
-## Features
+Classic Tic-Tac-Toe written in C++ with a strict separation between game logic and user interface, which lets the same rules drive either a terminal session or an SFML window.
 
-* **Decoupled Architecture:** Core game rules and state management are fully separated from the rendering layer — the logic depends on neither SFML nor iostream.
-* **Dual Interface Modes:**
-  * **Graphical Mode:** Built using **SFML 3** (Simple and Fast Multimedia Library) for a clean visual experience.
-  * **Console Mode:** Play directly inside your terminal using text-based input/output.
-* **Simple AI:** The opponent takes a winning move when one exists, blocks yours when it does not, and otherwise plays at random.
-* **Self-contained binaries:** Libraries and the font are linked into the executable, so a single file runs on its own.
-* **Modern C++:** C++17, built with CMake, and cross-compilable to Windows.
+The logic is compiled once as the `tictactoe-core` static library and depends on neither SFML nor iostream, so a frontend is just a `main()` written against `Board` and `AI`. Everything a binary needs is linked into it — including the font — so each executable runs on its own, from any directory.
+
+## Targets
+
+| CMake target | Binary | Notes |
+|---|---|---|
+| `tic-tac-toe` | `builds/tic-tac-toe` | SFML window, mouse input, needs SFML 3 at build time |
+| `tic-tac-toe-console` | `builds/tic-tac-toe-console` | Terminal frontend, no third-party dependency at all |
+
+Both land in `builds/` regardless of platform; Linux and Windows binaries differ by the `.exe` suffix and coexist there.
 
 ## Project Structure
 
-* `include/` — Public headers of the game logic (`board.hpp`, `ai.hpp`, `embedded_assets.hpp`).
-* `src/core/` — Game logic implementation: board state, rules validation, and the AI.
-* `src/app/` — Entry points: `console.cpp` (terminal) and `game.cpp` (SFML).
-* `cmake/` — MinGW-w64 toolchain file and the asset-embedding script.
-* `assets/` — Font sources, compiled into the binary at build time.
-* `builds/` — All executables, plus the per-platform CMake trees.
-* `.vscode/` — Workspace and editor configurations.
+```text
+Tic_Tac_Toe/
+├── assets
+│   ├── preview
+│   │   └── banner.png
+│   └── JosefinSans-Regular.ttf
+├── cmake
+│   ├── embed_asset.cmake
+│   └── toolchain-mingw-w64.cmake
+├── include
+│   ├── ai.hpp
+│   ├── board.hpp
+│   └── embedded_assets.hpp
+├── src
+│   ├── app
+│   │   ├── console.cpp
+│   │   └── game.cpp
+│   └── core
+│       ├── ai.cpp
+│       └── board.cpp
+└── CMakeLists.txt
+```
 
-## Getting Started
+## Directory Overview
 
-### Prerequisites
+- **`include/`**: Public headers of the game logic. `board.hpp` owns the 3x3 grid, move application, and win detection, along with the `Board::PlayerType` enum every other file speaks in; `ai.hpp` declares the opponent; `embedded_assets.hpp` declares the asset bytes the build generates. The directory is exposed through `target_include_directories(... PUBLIC)`, so headers are reached as `<board.hpp>` rather than by relative path.
+- **`src/core/`**: Implementation of that logic. `ai.cpp` holds the whole opponent: it takes a winning move when one exists, blocks yours when it does not, and otherwise plays a random free cell — each candidate probed by temporarily marking the cell and asking the board who won.
+- **`src/app/`**: Entry points, one per interface. Each is a self-contained `Game` class with its own `main()`; they are never linked together, which is why both declare a class of that name.
+  - **`console.cpp`**: Terminal frontend. Lets you pick X or O and parses `LETTER` + `DIGIT` coordinates.
+  - **`game.cpp`**: SFML frontend. Everything is drawn from primitives — there are no sprites — and mouse pixels are mapped to cells by `get_virtual_position`.
+- **`cmake/`**: Build tooling. `toolchain-mingw-w64.cmake` targets `x86_64-w64-mingw32` for Windows cross-builds, and `embed_asset.cmake` turns a binary file into a C++ translation unit.
+- **`assets/`**: Static resources — the font that gets compiled into the binary, and README previews under `preview/`.
+- **`builds/`**: Every executable, plus the per-platform CMake trees in `builds/linux` and `builds/windows`. Entirely gitignored.
 
-* CMake 3.16+ and a C++17 compiler.
-* **SFML 3.0+** — only for the graphical mode; the console mode needs nothing extra.
+### Coordinate convention
 
-The graphical frontend uses the SFML 3 API and does **not** compile against SFML 2.
-Note that some distributions still ship 2.6.x as `libsfml-dev`, so check the version:
+The public API and the storage layout disagree on axis order, and mixing them up transposes the board silently:
+
+| Context | Order |
+|---|---|
+| `Board::do_turn(x, y, type)`, `is_free_coordinates`, `is_win_coordinate` | column first, then row |
+| The `grid` member itself | `grid[y][x]` — row first |
+| Console input, e.g. `b2` | letter is the row, digit is the column |
+
+The win patterns in `board.cpp` are written as `{x, y}` pairs and dereferenced as `grid[pattern[i][1]][pattern[i][0]]` for exactly this reason.
+
+### Asset embedding
+
+`cmake/embed_asset.cmake` reads a file with `file(READ ... HEX)` and writes a translation unit defining its bytes, requiring no external tool such as `xxd`. The build generates one for the font, `embedded_assets.hpp` declares it, and `game.cpp` calls `openFromMemory`.
+
+In practice: **nothing is read from disk at run time**, which is what makes a bare executable — notably a bare `.exe` — sufficient. Adding another asset means one more `add_custom_command` invoking that script plus a declaration in the header; reintroducing a runtime file load would break the guarantee.
+
+## Usage
+
+```bash
+# Configure and build everything (drop -G Ninja to use Makefiles)
+cmake -B builds/linux -G Ninja
+cmake --build builds/linux
+
+# Build a single target — useful when SFML is absent
+cmake --build builds/linux --target tic-tac-toe-console
+
+# Point CMake at an SFML outside the default search paths
+cmake -B builds/linux -DCMAKE_PREFIX_PATH=<sfml-prefix>
+
+# Play
+./builds/tic-tac-toe           # graphical
+./builds/tic-tac-toe-console   # terminal
+```
+
+When SFML is not found CMake prints a warning, skips the graphical target, and still builds the console one — a configure warning about SFML is not a failure.
+
+### Cross-compiling for Windows
+
+```bash
+# Toolchain from a throwaway shell on Nix
+nix-shell -p pkgsCross.mingwW64.buildPackages.gcc cmake ninja git
+
+cmake -B builds/windows -G Ninja \
+    -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-mingw-w64.cmake \
+    -DTICTACTOE_FETCH_SFML=ON \
+    -DCMAKE_BUILD_TYPE=Release
+cmake --build builds/windows
+```
+
+`TICTACTOE_FETCH_SFML=ON` switches SFML acquisition from `find_package` to FetchContent, which clones SFML 3.0.2 and builds it statically with the audio and network modules off. Use it wherever no SFML install exists — Windows cross-builds and native MSVC alike. The first configure needs network access and a few minutes.
+
+The resulting `builds/tic-tac-toe.exe` imports only Windows system DLLs: SFML and the C++ runtime are linked statically and the font is compiled in, so nothing ships beside it. Being a GUI-subsystem binary it has no console and discards `stderr`; add `-DTICTACTOE_WINDOWS_CONSOLE=ON` to keep one attached while debugging.
+
+### Adding things
+
+- **A frontend**: a new `main()` under `src/app/` written against `Board` and `AI` only, plus an `add_executable` and a `target_link_libraries(... tictactoe-core)` pair in `CMakeLists.txt`.
+- **An asset**: a file under `assets/`, an `add_custom_command` invoking `cmake/embed_asset.cmake` for it, and an `extern` declaration in `include/embedded_assets.hpp`.
+- **Game rules**: in `src/core/` only. Mutate the grid exclusively through `do_turn` — `is_full` counts turns rather than scanning the board, and `get_grid` hands out a copy.
+
+## Prerequisites
+
+- CMake 3.16+ and a C++17 compiler.
+- **SFML 3.0+**, for the graphical frontend only.
+
+The graphical frontend uses the SFML 3 API and does **not** compile against SFML 2, which renamed and retyped most of what it touches. Several distributions still ship 2.6.x as `libsfml-dev`, so check the version before installing:
 
 ```bash
 # Ubuntu 25.04+
@@ -41,80 +128,8 @@ sudo apt install libsfml-dev
 nix-shell -p sfml cmake ninja
 ```
 
-If SFML lives outside the default search paths, point CMake at it:
-
-```bash
-cmake -B builds/linux -DCMAKE_PREFIX_PATH=<sfml-prefix>
-```
-
-### Building
-
-Every executable, for every platform, is written to `builds/`. The CMake trees live in
-subdirectories of it, so the repository root stays clean.
-
-```bash
-cmake -B builds/linux -G Ninja
-cmake --build builds/linux
-```
-
-Drop `-G Ninja` to use Makefiles instead.
-
-| Target                 | Binary                        | Needs SFML |
-| ---------------------- | ----------------------------- | ---------- |
-| `tic-tac-toe`          | `builds/tic-tac-toe`          | yes        |
-| `tic-tac-toe-console`  | `builds/tic-tac-toe-console`  | no         |
-
-When SFML is not found, CMake prints a warning and skips the graphical target —
-the console frontend still builds. To build a single target:
-
-```bash
-cmake --build builds/linux --target tic-tac-toe-console
-```
-
-### Running
-
-```bash
-./builds/tic-tac-toe           # graphical
-./builds/tic-tac-toe-console   # terminal
-```
-
-The font is compiled into the executable, so the binaries read nothing from disk and
-can be run from any directory.
-
-In the console frontend, coordinates are entered as `LETTER` + `DIGIT`, where the
-letter selects the row and the digit selects the column (for example `b2`).
-
-## Windows build
-
-`TICTACTOE_FETCH_SFML=ON` makes CMake download and statically build SFML itself, so
-nothing has to be installed beforehand. Combined with the bundled MinGW-w64 toolchain
-file this cross-compiles Windows binaries from Linux:
-
-```bash
-cmake -B builds/windows -G Ninja \
-    -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-mingw-w64.cmake \
-    -DTICTACTOE_FETCH_SFML=ON \
-    -DCMAKE_BUILD_TYPE=Release
-cmake --build builds/windows
-```
-
-On Nix the toolchain comes from a throwaway shell:
-
-```bash
-nix-shell -p pkgsCross.mingwW64.buildPackages.gcc cmake ninja git
-```
-
-The result is `builds/tic-tac-toe.exe` and `builds/tic-tac-toe-console.exe`. Both are
-**fully self-contained single files**: SFML and the C++ runtime are linked statically,
-the font is compiled in, and the only imports are Windows system DLLs. Nothing needs to
-be shipped or copied beside the `.exe`.
-
-The same options work for a native build with MSVC on Windows; `-DTICTACTOE_FETCH_SFML=ON`
-keeps it free of any manual SFML setup.
-
-The graphical build is a GUI-subsystem binary, so it has no console and `stderr` goes
-nowhere. Add `-DTICTACTOE_WINDOWS_CONSOLE=ON` to keep a console attached for debugging.
+Alternatively, skip the system package entirely and build SFML from source with `-DTICTACTOE_FETCH_SFML=ON`.
 
 ## License
 
-Released under the MIT License. See [LICENSE](LICENSE) for details.
+See [LICENSE](LICENSE).
