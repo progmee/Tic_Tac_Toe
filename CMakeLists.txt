@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(tic-tac-toe
-    VERSION 1.0.0
+    VERSION 0.2.0
     DESCRIPTION "Classic Tic-Tac-Toe with console and SFML frontends"
     LANGUAGES CXX
 )
