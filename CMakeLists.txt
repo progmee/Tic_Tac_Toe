@@ -10,9 +10,9 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Put every binary in the top level of the build directory, next to the copied assets.
+# Put every binary in the top level of the build directory.
 # The $<0:> suffix keeps multi-config generators (Visual Studio) from appending
-# a per-config subdirectory, which would separate the binaries from assets/.
+# a per-config subdirectory.
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/$<0:>)
 
 option(TICTACTOE_FETCH_SFML
@@ -63,7 +63,24 @@ else()
 endif()
 
 if(SFML_FOUND)
-    add_executable(tic-tac-toe src/app/game.cpp)
+    # Compile the font into the binary so the executable is self-contained
+    set(EMBEDDED_FONT ${CMAKE_CURRENT_BINARY_DIR}/generated/josefin_sans_regular_ttf.cpp)
+
+    add_custom_command(
+        OUTPUT ${EMBEDDED_FONT}
+        COMMAND ${CMAKE_COMMAND}
+            -DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/assets/JosefinSans-Regular.ttf
+            -DOUTPUT=${EMBEDDED_FONT}
+            -DSYMBOL=josefin_sans_regular_ttf
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed_asset.cmake
+        DEPENDS
+            ${CMAKE_CURRENT_SOURCE_DIR}/assets/JosefinSans-Regular.ttf
+            ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed_asset.cmake
+        COMMENT "Embedding JosefinSans-Regular.ttf into the executable"
+        VERBATIM
+    )
+
+    add_executable(tic-tac-toe src/app/game.cpp ${EMBEDDED_FONT})
     target_link_libraries(tic-tac-toe PRIVATE
         tictactoe-core
         SFML::Graphics
@@ -88,15 +105,6 @@ if(SFML_FOUND)
         target_link_options(tic-tac-toe-console PRIVATE
             -static -static-libgcc -static-libstdc++)
     endif()
-
-    # game.cpp loads the font through a path relative to the working directory,
-    # so mirror assets/ next to the binary to allow running from the build dir too
-    add_custom_command(TARGET tic-tac-toe POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
-            ${CMAKE_CURRENT_SOURCE_DIR}/assets
-            $<TARGET_FILE_DIR:tic-tac-toe>/assets
-        COMMENT "Copying assets next to the tic-tac-toe binary"
-    )
 
     message(STATUS "SFML ${SFML_VERSION} found - building graphical target 'tic-tac-toe'")
 else()

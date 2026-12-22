@@ -1,6 +1,5 @@
 #include <iostream> // Library for input output features
 #include <array> // Library for dynamic arrays
-#include <filesystem>
 #include <optional>
 
 #include <SFML/Graphics.hpp> // SFML library
@@ -9,6 +8,9 @@
 #include <board.hpp>
 #include <ai.hpp>
 
+// Font bytes compiled into the executable
+#include <embedded_assets.hpp>
+
 using namespace std;
 using namespace sf;
 
@@ -16,9 +18,10 @@ class Game {
     public:
         // On game instantiation create window
         Game() : window(sf::VideoMode(sf::Vector2u(window_size)), window_caption, sf::Style::Titlebar | sf::Style::Close) {
-            // Load font on init, report when the asset is missing
-            if (!font.openFromFile("assets/JosefinSans-Regular.ttf")) {
-                cerr << "Failed to load assets/JosefinSans-Regular.ttf" << endl;
+            // Font is embedded in the binary, so nothing is read from disk
+            if (!font.openFromMemory(assets::josefin_sans_regular_ttf,
+                                     assets::josefin_sans_regular_ttf_size)) {
+                cerr << "Failed to load the embedded font" << endl;
             }
         };
 
